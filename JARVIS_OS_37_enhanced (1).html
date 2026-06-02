@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS_0S_37 — AI Student System</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#020408;--panel:rgba(0,15,30,0.88);--border:rgba(0,180,255,0.18);--border-hot:rgba(0,180,255,0.65);
+  --blue:#00b4ff;--blue-dim:rgba(0,180,255,0.07);--teal:#00ffd4;--purple:#a855f7;
+  --red:#ff3c5a;--amber:#f59e0b;--green:#22c55e;--pink:#ec4899;
+  --text:#cce8ff;--text-dim:rgba(180,220,255,0.45);--text-muted:rgba(180,220,255,0.2);
+  --hud:'Orbitron',monospace;--body:'Rajdhani',sans-serif;--mono:'Share Tech Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--body);color:var(--text);font-size:16px}
+#c3d{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#scan{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px)}
+#vig{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,0.72) 100%)}
+#app{position:relative;z-index:2;width:100%;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOPBAR */
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:11px 22px;
+  border-bottom:1px solid var(--border);background:rgba(0,5,15,0.65);backdrop-filter:blur(14px);flex-shrink:0}
+#logo{font-family:var(--hud);font-size:22px;font-weight:900;color:var(--blue);letter-spacing:.22em;
+  text-shadow:0 0 24px rgba(0,180,255,0.55)}
+#logo span{color:var(--teal)}
+.tb-stat{display:flex;align-items:center;gap:5px;font-size:12px;font-family:var(--mono);color:var(--text-dim)}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pdot 2s infinite}
+@keyframes pdot{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.4)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+.tb-mid{display:flex;gap:4px}
+.nb{font-family:var(--hud);font-size:10px;letter-spacing:.1em;padding:7px 14px;border:1px solid var(--border);
+  background:transparent;color:var(--text-dim);cursor:pointer;transition:all .18s;
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.nb:hover,.nb.active{background:var(--blue-dim);border-color:var(--border-hot);color:var(--blue)}
+.tb-right{display:flex;align-items:center;gap:10px}
+#clock{font-family:var(--mono);font-size:14px;color:var(--teal)}
+#vbtn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--blue);background:var(--blue-dim);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .18s;font-size:15px}
+#vbtn:hover{background:rgba(0,180,255,.14);border-color:var(--teal)}
+#vbtn.listening{background:rgba(255,60,90,.14);border-color:var(--red);animation:vp 1s infinite}
+@keyframes vp{0%,100%{box-shadow:0 0 0 0 rgba(255,60,90,.4)}50%{box-shadow:0 0 0 10px rgba(255,60,90,0)}}
+
+/* LAYOUT */
+#main{display:flex;flex:1;overflow:hidden}
+#sb{width:66px;flex-shrink:0;border-right:1px solid var(--border);background:rgba(0,5,15,.5);
+  backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px;overflow-y:auto}
+.sbi{width:50px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;border:1px solid transparent;border-radius:6px;cursor:pointer;transition:all .18s;color:var(--text-dim);font-size:20px}
+.sbi:hover,.sbi.active{border-color:var(--border);background:var(--blue-dim);color:var(--blue)}
+.sbi .sl{font-size:8px;font-family:var(--hud);letter-spacing:.04em}
+#ct{flex:1;overflow:hidden;display:flex;flex-direction:column}
+
+/* PANELS */
+.pnl{display:none;flex:1;flex-direction:column;overflow:hidden;animation:pin .28s ease}
+.pnl.active{display:flex}
+@keyframes pin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.ph{padding:14px 22px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.pt{font-family:var(--hud);font-size:13px;letter-spacing:.18em;color:var(--blue)}
+.ps{font-size:13px;color:var(--text-dim);margin-left:auto;font-family:var(--mono)}
+
+/* CHAT */
+#cm{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+#cm::-webkit-scrollbar{width:3px}
+#cm::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.msg{display:flex;gap:10px;animation:min .22s ease}
+@keyframes min{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.mav{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--hud);font-size:11px;font-weight:700}
+.mav.j{background:rgba(0,180,255,.12);border:1px solid var(--blue);color:var(--blue)}
+.mav.u{background:rgba(168,85,247,.12);border:1px solid var(--purple);color:var(--purple)}
+.mn{font-family:var(--hud);font-size:10px;letter-spacing:.13em;margin-bottom:4px}
+.mn.j{color:var(--blue)}.mn.u{color:var(--purple)}
+.mt{font-size:15px;line-height:1.75;color:var(--text);white-space:pre-wrap}
+.mt code{font-family:var(--mono);background:rgba(0,180,255,.07);border:1px solid var(--border);padding:2px 6px;border-radius:3px;font-size:13px;color:var(--teal)}
+.mt pre{background:rgba(0,0,0,.45);border:1px solid var(--border);border-radius:6px;padding:14px;margin:8px 0;overflow-x:auto;font-family:var(--mono);font-size:13px;color:var(--teal);white-space:pre}
+.td{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--blue);animation:tda 1.2s infinite;margin:0 2px}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes tda{0%,100%{opacity:.2;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.ms{display:flex;gap:5px;padding:8px 20px 3px;flex-shrink:0;flex-wrap:wrap}
+.mp{font-family:var(--hud);font-size:9px;letter-spacing:.09em;padding:5px 11px;border:1px solid var(--border);
+  background:transparent;color:var(--text-dim);cursor:pointer;transition:all .18s;border-radius:2px}
+.mp:hover,.mp.active{background:var(--blue-dim);border-color:var(--border-hot);color:var(--blue)}
+#cia{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end;
+  flex-shrink:0;background:rgba(0,5,15,.4)}
+#ci{flex:1;background:rgba(0,20,40,.6);border:1px solid var(--border);border-radius:6px;padding:11px 14px;
+  color:var(--text);font-family:var(--body);font-size:15px;resize:none;max-height:120px;outline:none;transition:border-color .18s}
+#ci:focus{border-color:var(--border-hot)}
+#ci::placeholder{color:var(--text-muted)}
+.sb2{width:38px;height:38px;border-radius:6px;border:1px solid var(--blue);background:var(--blue-dim);
+  color:var(--blue);cursor:pointer;font-size:15px;transition:all .18s;display:flex;align-items:center;justify-content:center}
+.sb2:hover{background:rgba(0,180,255,.18)}
+
+/* GENERIC TOOLS */
+.ta{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.ta::-webkit-scrollbar{width:3px}.ta::-webkit-scrollbar-thumb{background:var(--border)}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:18px 20px;overflow-y:auto}
+.tc{background:rgba(0,15,35,.72);border:1px solid var(--border);border-radius:8px;padding:18px;transition:all .22s;cursor:pointer}
+.tc:hover{border-color:var(--border-hot);background:rgba(0,30,60,.72)}
+.tci{font-size:28px;margin-bottom:8px}.tct{font-family:var(--hud);font-size:12px;letter-spacing:.14em;color:var(--blue);margin-bottom:6px}
+.tcd{font-size:13px;color:var(--text-dim);line-height:1.65}
+.hi{background:rgba(0,20,40,.6);border:1px solid var(--border);border-radius:6px;padding:10px 14px;
+  color:var(--text);font-family:var(--body);font-size:15px;outline:none;width:100%;transition:border-color .18s}
+.hi:focus{border-color:var(--border-hot)}.hi::placeholder{color:var(--text-muted)}
+.hb{font-family:var(--hud);font-size:10px;letter-spacing:.13em;padding:10px 20px;border:1px solid var(--blue);
+  background:var(--blue-dim);color:var(--blue);cursor:pointer;transition:all .18s;border-radius:4px}
+.hb:hover{background:rgba(0,180,255,.18)}
+.hb.g{border-color:var(--green);background:rgba(34,197,94,.07);color:var(--green)}
+.hb.r{border-color:var(--red);background:rgba(255,60,90,.07);color:var(--red)}
+.hl{font-family:var(--hud);font-size:10px;letter-spacing:.13em;color:var(--text-dim);margin-bottom:6px}
+.hc{background:rgba(0,15,35,.72);border:1px solid var(--border);border-radius:8px;padding:15px}
+.rb{background:rgba(0,0,0,.42);border:1px solid var(--border);border-radius:6px;padding:14px;
+  font-family:var(--mono);font-size:13px;color:var(--teal);white-space:pre-wrap;min-height:55px;max-height:280px;overflow-y:auto;line-height:1.6}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.badge{font-family:var(--hud);font-size:9px;letter-spacing:.09em;padding:3px 8px;border-radius:2px}
+.bb{background:rgba(0,180,255,.13);color:var(--blue);border:1px solid rgba(0,180,255,.28)}
+.bg{background:rgba(34,197,94,.13);color:var(--green);border:1px solid rgba(34,197,94,.28)}
+.br{background:rgba(255,60,90,.13);color:var(--red);border:1px solid rgba(255,60,90,.28)}
+.ba{background:rgba(245,158,11,.13);color:var(--amber);border:1px solid rgba(245,158,11,.28)}
+
+/* HOME */
+#home-panel{align-items:center;justify-content:center;gap:0}
+.ho{position:relative;width:180px;height:180px;margin:0 auto 26px}
+.or{position:absolute;border-radius:50%;border:1px solid;animation:sr linear infinite}
+.or:nth-child(1){inset:0;border-color:rgba(0,180,255,.28);animation-duration:8s}
+.or:nth-child(2){inset:14px;border-color:rgba(0,255,212,.18);animation-duration:12s;animation-direction:reverse}
+.or:nth-child(3){inset:28px;border-color:rgba(168,85,247,.18);animation-duration:6s}
+@keyframes sr{from{transform:rotateX(58deg) rotateZ(0)}to{transform:rotateX(58deg) rotateZ(360deg)}}
+.oc{position:absolute;inset:48px;border-radius:50%;background:radial-gradient(circle,rgba(0,180,255,.35) 0%,rgba(0,180,255,.04) 60%,transparent 100%);
+  border:1px solid rgba(0,180,255,.45);display:flex;align-items:center;justify-content:center;
+  font-family:var(--hud);font-size:8px;letter-spacing:.13em;color:var(--blue)}
+.ht{font-family:var(--hud);font-size:36px;font-weight:900;text-align:center;color:var(--blue);letter-spacing:.28em;text-shadow:0 0 36px rgba(0,180,255,.48)}
+.hs{font-family:var(--hud);font-size:11px;letter-spacing:.26em;color:var(--text-dim);text-align:center;margin-top:6px;margin-bottom:8px}
+.hbadge{display:inline-block;font-family:var(--hud);font-size:9px;letter-spacing:.1em;padding:4px 12px;
+  border-radius:10px;border:1px solid rgba(34,197,94,.4);background:rgba(34,197,94,.1);color:var(--green);margin-bottom:20px}
+.qc{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:580px;padding:0 16px}
+.qcb{font-family:var(--hud);font-size:9px;letter-spacing:.09em;padding:9px 14px;border:1px solid var(--border);
+  background:transparent;color:var(--text-dim);cursor:pointer;transition:all .18s;border-radius:3px}
+.qcb:hover{border-color:var(--border-hot);color:var(--blue);background:var(--blue-dim)}
+
+/* POMODORO */
+#pd{font-family:var(--hud);font-size:50px;font-weight:700;color:var(--blue);text-align:center;text-shadow:0 0 28px rgba(0,180,255,.38);letter-spacing:.1em}
+.plb{font-family:var(--hud);font-size:9px;letter-spacing:.18em;color:var(--text-dim);text-align:center;margin-bottom:14px}
+
+/* FLASHCARD */
+.fc{background:rgba(0,20,50,.82);border:1px solid var(--border-hot);border-radius:10px;padding:22px;
+  text-align:center;min-height:130px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1.6;cursor:pointer;transition:all .28s}
+.fc:hover{background:rgba(0,30,70,.82)}
+
+/* VOICE OVERLAY */
+#vo{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100;
+  background:rgba(0,5,15,.96);border:1px solid var(--border-hot);border-radius:12px;padding:28px 38px;text-align:center;backdrop-filter:blur(20px);min-width:280px}
+#vo.show{display:block;animation:pin .2s ease}
+.vr{width:72px;height:72px;border-radius:50%;border:2px solid var(--red);margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;animation:vp 1s infinite}
+
+/* NOTIF */
+#notif{position:fixed;top:65px;right:16px;z-index:200;display:flex;flex-direction:column;gap:7px}
+.ni{background:rgba(0,15,35,.96);border:1px solid var(--border-hot);border-radius:6px;padding:10px 16px;
+  font-size:13px;font-family:var(--mono);color:var(--teal);backdrop-filter:blur(8px);animation:pin .28s ease}
+
+/* GROQ BADGE */
+.groq-badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--hud);font-size:9px;letter-spacing:.1em;
+  padding:4px 10px;border-radius:10px;border:1px solid rgba(0,255,212,.35);background:rgba(0,255,212,.08);color:var(--teal)}
+
+/* WAKE DOT ACTIVE PULSE */
+#wake-dot.pulse{animation:wdp 1.2s infinite}
+@keyframes wdp{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* RESEARCH LINKS */
+.rl{display:flex;align-items:center;gap:9px;padding:10px 13px;background:rgba(0,15,35,.5);border:1px solid var(--border);
+  border-radius:6px;text-decoration:none;color:var(--text);transition:all .18s;font-size:14px}
+.rl:hover{border-color:var(--border-hot);background:rgba(0,30,60,.5);color:var(--blue)}
+.rli{font-size:18px;flex-shrink:0}
+</style>
+</head>
+<body>
+<canvas id="c3d"></canvas>
+<div id="scan"></div>
+<div id="vig"></div>
+<div id="notif"></div>
+
+<!-- VOICE OVERLAY -->
+<div id="vo">
+  <div class="vr" id="vr-icon">🎤</div>
+  <div id="vo-status" style="font-family:var(--hud);font-size:10px;letter-spacing:.18em;color:var(--red);margin-bottom:8px">LISTENING</div>
+  <div id="vt" style="font-family:var(--mono);font-size:12px;color:var(--text-dim);min-height:18px">Say a command...</div>
+  <div style="margin-top:14px;display:flex;gap:8px;justify-content:center">
+    <button class="hb r" onclick="stopVoice()">CANCEL</button>
+    <button class="hb" id="vstop-btn" onclick="stopSpeakingAndListen()" style="display:none">⏹ STOP & TALK</button>
+  </div>
+</div>
+
+<!-- WAKE WORD INDICATOR -->
+<div id="wake-indicator" style="position:fixed;bottom:16px;right:16px;z-index:200;display:flex;align-items:center;gap:7px;
+  background:rgba(0,5,15,.92);border:1px solid var(--border);border-radius:20px;padding:7px 14px;
+  font-family:var(--hud);font-size:9px;letter-spacing:.1em;color:var(--text-muted);backdrop-filter:blur(8px);transition:all .3s">
+  <div id="wake-dot" style="width:6px;height:6px;border-radius:50%;background:var(--text-muted);transition:all .3s"></div>
+  <span id="wake-label">SAY "HEY JARVIS" TO ACTIVATE</span>
+</div>
+
+<div id="app">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div style="display:flex;align-items:center;gap:14px">
+      <div id="logo">JARVIS<span>_0S_37</span></div>
+      <div class="tb-stat"><div class="sdot"></div>ONLINE · FREE</div>
+      <div class="groq-badge">⚡ GROQ LLAMA · NO API KEY NEEDED</div>
+    </div>
+    <div class="tb-mid">
+      <button class="nb active" onclick="sw('home')">HOME</button>
+      <button class="nb" onclick="sw('chat')">AI CORE</button>
+      <button class="nb" onclick="sw('research')">RESEARCH</button>
+      <button class="nb" onclick="sw('toolkit')">TOOLKIT</button>
+      <button class="nb" onclick="sw('history')">HISTORY</button>
+      <button class="nb" onclick="sw('music')">MUSIC BOT</button>
+      <button class="nb" onclick="sw('downloader')">DOWNLOADER</button>
+      <button class="nb" onclick="sw('code')">CODE LAB</button>
+    </div>
+    <div class="tb-right">
+      <div id="clock"></div>
+      <button id="vbtn" onclick="toggleVoice()" title="Click or say Hey Jarvis">🎤</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- SIDEBAR -->
+    <div id="sb">
+      <div class="sbi active" onclick="sw('home')">🏠<span class="sl">HOME</span></div>
+      <div class="sbi" onclick="sw('chat')">🤖<span class="sl">AI</span></div>
+      <div class="sbi" onclick="sw('research')">🔬<span class="sl">RSRCH</span></div>
+      <div class="sbi" onclick="sw('toolkit')">🎓<span class="sl">TOOLS</span></div>
+      <div class="sbi" onclick="sw('history')">📜<span class="sl">HIST</span></div>
+      <div class="sbi" onclick="sw('music')">🎵<span class="sl">MUSIC</span></div>
+      <div class="sbi" onclick="sw('pomodoro')">⏱<span class="sl">TIMER</span></div>
+      <div class="sbi" onclick="sw('flashcards')">🃏<span class="sl">CARDS</span></div>
+      <div class="sbi" onclick="sw('citation')">📖<span class="sl">CITE</span></div>
+      <div class="sbi" onclick="sw('essay')">✍️<span class="sl">ESSAY</span></div>
+      <div class="sbi" onclick="sw('downloader')">⬇️<span class="sl">DL</span></div>
+      <div class="sbi" onclick="sw('code')">💻<span class="sl">CODE</span></div>
+      <div class="sbi" onclick="sw('notes')">📝<span class="sl">NOTES</span></div>
+      <div class="sbi" onclick="sw('deadline')">📅<span class="sl">DL</span></div>
+    </div>
+
+    <div id="ct">
+
+      <!-- HOME -->
+      <div id="home-panel" class="pnl active">
+        <div class="ho">
+          <div class="or"></div><div class="or"></div><div class="or"></div>
+          <div class="oc">J_0S_37</div>
+        </div>
+        <div class="ht">JARVIS_0S_37</div>
+        <div class="hs">JUST A RATHER VERY INTELLIGENT SYSTEM · v37.0</div>
+        <div class="hbadge">⚡ 100% FREE · POWERED BY GROQ + LLAMA 3.3 70B</div>
+        <div class="qc">
+          <button class="qcb" onclick="qc('What can you do for undergraduate and graduate students?')">CAPABILITIES</button>
+          <button class="qcb" onclick="qc('Give me a 7-day study plan for finals')">STUDY PLAN</button>
+          <button class="qcb" onclick="qc('Explain machine learning in simple terms')">EXPLAIN ANYTHING</button>
+          <button class="qcb" onclick="qc('Write a Python REST API with Flask')">CODE HELP</button>
+          <button class="qcb" onclick="sw('research')">RESEARCH</button>
+          <button class="qcb" onclick="sw('toolkit')">STUDENT TOOLS</button>
+          <button class="qcb" onclick="sw('pomodoro')">FOCUS TIMER</button>
+          <button class="qcb" onclick="sw('flashcards')">FLASHCARDS</button>
+        </div>
+        <div style="margin-top:20px;font-size:11px;font-family:var(--mono);color:var(--text-muted);text-align:center;line-height:1.8">
+          No API key needed · No sign-up · Fully free · Works in your browser
+        </div>
+      </div>
+
+      <!-- CHAT -->
+      <div id="chat-panel" class="pnl">
+        <div class="ph">
+          <span style="font-size:17px">🤖</span>
+          <span class="pt">JARVIS AI CORE</span>
+          <span class="badge bb" style="margin-left:8px" id="mbadge">GENERAL</span>
+          <div class="groq-badge" style="margin-left:8px">GROQ · FREE</div>
+          <span class="ps" id="tcount">READY</span>
+        </div>
+        <div class="ms">
+          <button class="mp active" onclick="setMode('general','GENERAL',this)">GENERAL</button>
+          <button class="mp" onclick="setMode('study','STUDY',this)">STUDY</button>
+          <button class="mp" onclick="setMode('research','RESEARCH',this)">RESEARCH</button>
+          <button class="mp" onclick="setMode('creative','CREATIVE',this)">CREATIVE</button>
+          <button class="mp" onclick="setMode('code','CODE',this)">CODE</button>
+          <button class="mp" onclick="setMode('debate','DEBATE',this)">DEBATE</button>
+          <button class="mp r" onclick="clearChat()" style="margin-left:auto;border-color:rgba(255,60,90,.3);color:var(--red)">CLEAR</button>
+        </div>
+        <div id="cm">
+          <div class="msg">
+            <div class="mav j">J</div>
+            <div class="mb">
+              <div class="mn j">JARVIS · AI CORE · FREE</div>
+              <div class="mt">Good day. I am JARVIS — running on Groq's lightning-fast free AI infrastructure.
+
+No API key. No sign-up. No cost to you.
+
+I'm here to assist with: research, coding, writing, essays, study planning, citations, debate prep, and much more.
+
+How may I be of service?</div>
+            </div>
+          </div>
+        </div>
+        <div id="cia">
+          <textarea id="ci" rows="1" placeholder="Interface with JARVIS... (Enter to send)"></textarea>
+          <button class="sb2" onclick="sendMsg()">➤</button>
+        </div>
+      </div>
+
+      <!-- RESEARCH -->
+      <div id="research-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">🔬</span><span class="pt">RESEARCH AGENT</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">RESEARCH TOPIC</div>
+            <div class="row">
+              <input id="ri" class="hi" style="flex:1" placeholder="Enter any topic, question, or concept...">
+              <button class="hb" onclick="doResearch()">ANALYZE ➤</button>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap">
+              <button class="mp active" onclick="setRT('deep',this)">DEEP DIVE</button>
+              <button class="mp" onclick="setRT('overview',this)">OVERVIEW</button>
+              <button class="mp" onclick="setRT('eli5',this)">ELI5</button>
+              <button class="mp" onclick="setRT('thesis',this)">THESIS IDEAS</button>
+              <button class="mp" onclick="setRT('compare',this)">COMPARE</button>
+              <button class="mp" onclick="setRT('critique',this)">CRITIQUE</button>
+            </div>
+          </div>
+          <div class="hc">
+            <div class="hl">ACADEMIC DATABASES</div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <a class="rl" href="https://scholar.google.com" target="_blank"><span class="rli">🎓</span>Google Scholar — academic papers & citations</a>
+              <a class="rl" href="https://www.semanticscholar.org" target="_blank"><span class="rli">🧠</span>Semantic Scholar — AI-powered research discovery</a>
+              <a class="rl" href="https://arxiv.org" target="_blank"><span class="rli">📄</span>arXiv — preprints: physics, CS, math, biology</a>
+              <a class="rl" href="https://pubmed.ncbi.nlm.nih.gov" target="_blank"><span class="rli">🔬</span>PubMed — biomedical & life science research</a>
+              <a class="rl" href="https://www.jstor.org" target="_blank"><span class="rli">📚</span>JSTOR — humanities, social sciences</a>
+              <a class="rl" href="https://www.researchgate.net" target="_blank"><span class="rli">🌐</span>ResearchGate — connect with authors</a>
+              <a class="rl" href="https://openalex.org" target="_blank"><span class="rli">🔓</span>OpenAlex — 250M+ free open access papers</a>
+            </div>
+          </div>
+          <div id="rr" class="rb" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- TOOLKIT -->
+      <div id="toolkit-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">🎓</span><span class="pt">STUDENT TOOLKIT</span></div>
+        <div class="tg">
+          <div class="tc" onclick="sw('pomodoro')"><div class="tci">⏱</div><div class="tct">POMODORO TIMER</div><div class="tcd">Science-backed 25/5 focus sessions with JARVIS coaching and alerts.</div></div>
+          <div class="tc" onclick="sw('flashcards')"><div class="tci">🃏</div><div class="tct">AI FLASHCARDS</div><div class="tcd">Paste any text — JARVIS generates smart Q&A cards for active recall.</div></div>
+          <div class="tc" onclick="sw('citation')"><div class="tci">📖</div><div class="tct">CITATION FORGE</div><div class="tcd">APA, MLA, Chicago, Harvard citations from URLs or paper details.</div></div>
+          <div class="tc" onclick="sw('essay')"><div class="tci">✍️</div><div class="tct">ESSAY ARCHITECT</div><div class="tcd">AI outlines, thesis generation, and full essay writing assistance.</div></div>
+          <div class="tc" onclick="sw('notes')"><div class="tci">📝</div><div class="tct">SMART NOTES</div><div class="tcd">Paste lecture notes — JARVIS summarizes and creates study guides.</div></div>
+          <div class="tc" onclick="sw('deadline')"><div class="tci">📅</div><div class="tct">DEADLINE TRACKER</div><div class="tcd">Track assignments and exams with countdown and priority sorting.</div></div>
+          <div class="tc" onclick="sw('code')"><div class="tci">💻</div><div class="tct">CODE LAB</div><div class="tcd">AI code writing, debugging, and explanation in 12+ languages.</div></div>
+          <div class="tc" onclick="qc('Generate 5 creative thesis topics in computer science for a graduate student')"><div class="tci">🧪</div><div class="tct">THESIS GENERATOR</div><div class="tcd">AI-powered thesis topic and research question generator.</div></div>
+        </div>
+      </div>
+
+      <!-- POMODORO -->
+      <div id="pomodoro-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">⏱</span><span class="pt">FOCUS TIMER</span></div>
+        <div class="ta" style="align-items:center;justify-content:center;gap:18px">
+          <div class="plb" id="plb">FOCUS SESSION</div>
+          <div id="pd">25:00</div>
+          <div style="display:flex;gap:8px">
+            <button class="hb" onclick="setPomo(25,5,'FOCUS SESSION')">25/5</button>
+            <button class="hb" onclick="setPomo(50,10,'DEEP FOCUS')">50/10</button>
+            <button class="hb" onclick="setPomo(90,20,'ULTRADIAN')">90/20</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="hb g" id="pstart" onclick="togglePomo()">▶ START</button>
+            <button class="hb" onclick="resetPomo()">↺ RESET</button>
+          </div>
+          <div id="pst" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-align:center"></div>
+          <div style="font-family:var(--hud);font-size:8px;letter-spacing:.13em;color:var(--text-muted)">SESSIONS TODAY: <span id="pc" style="color:var(--blue)">0</span></div>
+        </div>
+      </div>
+
+      <!-- FLASHCARDS -->
+      <div id="flashcards-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">🃏</span><span class="pt">AI FLASHCARD GENERATOR</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">PASTE STUDY MATERIAL</div>
+            <textarea id="fci" class="hi" rows="5" placeholder="Paste lecture notes, textbook content, or any study material..."></textarea>
+            <div style="margin-top:8px"><button class="hb" onclick="genFC()">GENERATE FLASHCARDS ➤</button></div>
+          </div>
+          <div id="fcdeck" style="display:none">
+            <div class="hl" id="fcp">CARD 1 OF 0</div>
+            <div class="fc" id="fcc" onclick="flipFC()">Generate cards to begin</div>
+            <div style="margin-top:7px;text-align:center;font-size:10px;color:var(--text-muted);font-family:var(--mono)">CLICK CARD TO FLIP</div>
+            <div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
+              <button class="hb" onclick="prevFC()">◀ PREV</button>
+              <button class="hb" onclick="nextFC()">NEXT ▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CITATION -->
+      <div id="citation-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">📖</span><span class="pt">CITATION FORGE</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">FORMAT</div>
+            <div style="display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap">
+              <button class="mp active" onclick="setCS('apa',this)">APA 7</button>
+              <button class="mp" onclick="setCS('mla',this)">MLA 9</button>
+              <button class="mp" onclick="setCS('chicago',this)">CHICAGO</button>
+              <button class="mp" onclick="setCS('harvard',this)">HARVARD</button>
+              <button class="mp" onclick="setCS('ieee',this)">IEEE</button>
+            </div>
+            <div style="display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap">
+              <button class="mp active" onclick="setCT('journal',this)">JOURNAL</button>
+              <button class="mp" onclick="setCT('book',this)">BOOK</button>
+              <button class="mp" onclick="setCT('website',this)">WEBSITE</button>
+              <button class="mp" onclick="setCT('doi',this)">DOI</button>
+            </div>
+            <textarea id="cii" class="hi" rows="4" placeholder="Paste URL, DOI, or describe source (author, title, year, journal, pages)..."></textarea>
+            <div style="margin-top:8px"><button class="hb" onclick="genCite()">FORGE CITATION ➤</button></div>
+          </div>
+          <div id="cr" class="rb" style="display:none"></div>
+          <div id="ccb" style="display:none"><button class="hb g" onclick="copyCite()">COPY TO CLIPBOARD</button></div>
+        </div>
+      </div>
+
+      <!-- ESSAY -->
+      <div id="essay-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">✍️</span><span class="pt">ESSAY ARCHITECT</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">ESSAY PARAMETERS</div>
+            <input id="et" class="hi" placeholder="Essay topic or question..." style="margin-bottom:8px">
+            <div class="row" style="margin-bottom:8px">
+              <div style="flex:1"><div class="hl">TYPE</div>
+                <select id="ety" class="hi"><option>Argumentative</option><option>Analytical</option><option>Expository</option><option>Compare & Contrast</option><option>Research Paper</option><option>Literature Review</option></select>
+              </div>
+              <div style="flex:1"><div class="hl">LENGTH</div>
+                <select id="eln" class="hi"><option>500 words</option><option>1000 words</option><option>1500 words</option><option>2000 words</option><option>3000+ words</option></select>
+              </div>
+            </div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <button class="hb" onclick="genEssay('outline')">OUTLINE ➤</button>
+              <button class="hb" onclick="genEssay('thesis')">THESIS ➤</button>
+              <button class="hb" onclick="genEssay('full')">FULL ESSAY ➤</button>
+            </div>
+          </div>
+          <div id="er" class="rb" style="display:none;min-height:180px"></div>
+        </div>
+      </div>
+
+      <!-- NOTES -->
+      <div id="notes-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">📝</span><span class="pt">SMART NOTES</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">PASTE NOTES / LECTURE CONTENT</div>
+            <textarea id="ni" class="hi" rows="8" placeholder="Paste your lecture notes, chapter content, meeting notes..."></textarea>
+            <div style="margin-top:8px;display:flex;gap:7px;flex-wrap:wrap">
+              <button class="hb" onclick="procNotes('summarize')">SUMMARIZE</button>
+              <button class="hb" onclick="procNotes('keypoints')">KEY POINTS</button>
+              <button class="hb" onclick="procNotes('studyguide')">STUDY GUIDE</button>
+              <button class="hb" onclick="procNotes('questions')">PRACTICE Q&A</button>
+              <button class="hb" onclick="procNotes('mindmap')">MIND MAP TEXT</button>
+            </div>
+          </div>
+          <div id="nr" class="rb" style="display:none;min-height:180px"></div>
+        </div>
+      </div>
+
+      <!-- DEADLINE -->
+      <div id="deadline-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">📅</span><span class="pt">DEADLINE TRACKER</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="row" style="margin-bottom:8px">
+              <input id="dln" class="hi" style="flex:2" placeholder="Assignment / exam / project...">
+              <input id="dld" class="hi" type="date" style="flex:1">
+              <select id="dlp" class="hi" style="flex:1"><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+              <button class="hb" onclick="addDL()">ADD</button>
+            </div>
+          </div>
+          <div id="dll" style="display:flex;flex-direction:column;gap:7px"></div>
+        </div>
+      </div>
+
+      <!-- DOWNLOADER -->
+      <div id="downloader-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">⬇️</span><span class="pt">CONTENT DOWNLOADER</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">PDF DOWNLOADER</div>
+            <div class="row">
+              <input id="pu" class="hi" style="flex:1" placeholder="Paste direct PDF URL (ends in .pdf)...">
+              <button class="hb" onclick="dlPDF()">DOWNLOAD ⬇</button>
+            </div>
+          </div>
+          <div class="hc">
+            <div class="hl">IMAGE DOWNLOADER (DIRECT URL)</div>
+            <div class="row">
+              <input id="iu" class="hi" style="flex:1" placeholder="Paste direct image URL (.jpg .png .webp .gif)...">
+              <button class="hb" onclick="dlImg()">DOWNLOAD ⬇</button>
+            </div>
+          </div>
+          <div class="hc">
+            <div style="font-family:var(--hud);font-size:9px;letter-spacing:.13em;color:var(--amber);margin-bottom:8px">⚠ SOCIAL MEDIA DOWNLOADER</div>
+            <div style="font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:10px">Instagram, Twitter/X, and Pinterest require a third-party service. Paste your post URL and JARVIS will open the best available downloader.</div>
+            <div class="row">
+              <input id="su" class="hi" style="flex:1" placeholder="Instagram / Twitter / Pinterest post URL...">
+              <button class="hb" onclick="dlSocial()">OPEN DOWNLOADER ➤</button>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+              <span class="badge bb">Instagram → snapinsta.app</span>
+              <span class="badge bb">Twitter/X → twittervideodownloader.com</span>
+              <span class="badge bb">Pinterest → pinterestdownloader.com</span>
+            </div>
+          </div>
+          <div class="hc">
+            <div class="hl">PDF SUMMARIZER (UPLOAD)</div>
+            <input type="file" id="pfu" accept=".pdf,.txt" style="display:none" onchange="handlePDF(event)">
+            <div class="row">
+              <button class="hb" onclick="document.getElementById('pfu').click()">UPLOAD FILE ➤</button>
+              <span id="pfn" style="font-size:12px;color:var(--text-dim);font-family:var(--mono)">No file selected</span>
+            </div>
+            <div id="pfs" class="rb" style="display:none;margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CODE LAB -->
+      <div id="code-panel" class="pnl">
+        <div class="ph"><span style="font-size:17px">💻</span><span class="pt">CODE LAB</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="row" style="margin-bottom:8px">
+              <select id="cl" class="hi" style="flex:1">
+                <option>Python</option><option>JavaScript</option><option>TypeScript</option>
+                <option>Java</option><option>C++</option><option>C</option><option>Rust</option>
+                <option>Go</option><option>SQL</option><option>HTML/CSS</option><option>Bash</option><option>R</option><option>MATLAB</option>
+              </select>
+              <select id="ca" class="hi" style="flex:1">
+                <option>Write Code</option><option>Debug Code</option><option>Explain Code</option>
+                <option>Optimize Code</option><option>Add Comments</option><option>Write Tests</option><option>Convert Language</option>
+              </select>
+            </div>
+            <textarea id="cdi" class="hi" rows="6" placeholder="Describe what you need, or paste code here..."></textarea>
+            <div style="margin-top:8px"><button class="hb" onclick="runCode()">EXECUTE ➤</button></div>
+          </div>
+          <div id="cdr" class="rb" style="display:none;min-height:180px"></div>
+        </div>
+      </div>
+
+      <!-- HISTORY (CHAT LOG) -->
+      <div id="history-panel" class="pnl">
+        <div class="ph"><span style="font-size:19px">📜</span><span class="pt">CHAT HISTORY</span><span class="ps" id="hist-count">0 SESSIONS</span></div>
+        <div class="ta" id="hist-list">
+          <div style="color:var(--text-muted);font-family:var(--mono);font-size:14px;text-align:center;padding:30px">NO CHAT HISTORY YET — START A CONVERSATION IN AI CORE</div>
+        </div>
+        <div style="padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;">
+          <button class="hb r" onclick="clearHistory()">CLEAR ALL HISTORY</button>
+          <span style="font-size:12px;color:var(--text-muted);font-family:var(--mono);align-self:center">History is saved in your browser only</span>
+        </div>
+      </div>
+
+      <!-- MUSIC BOT -->
+      <div id="music-panel" class="pnl">
+        <div class="ph"><span style="font-size:19px">🎵</span><span class="pt">JARVIS MUSIC BOT</span><span class="ps">SEARCH & STREAM</span></div>
+        <div class="ta">
+          <div class="hc">
+            <div class="hl">SELECT LANGUAGE</div>
+            <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap" id="music-lang-btns">
+              <button class="mp active" onclick="setMusicLang('English',this)">🇬🇧 ENGLISH</button>
+              <button class="mp" onclick="setMusicLang('Hindi',this)">🇮🇳 HINDI</button>
+              <button class="mp" onclick="setMusicLang('Telugu',this)">తె TELUGU</button>
+              <button class="mp" onclick="setMusicLang('Tamil',this)">த TAMIL</button>
+              <button class="mp" onclick="setMusicLang('Malayalam',this)">മ MALAYALAM</button>
+            </div>
+            <div class="hl">SEARCH SONGS</div>
+            <div class="row" style="margin-bottom:10px">
+              <input id="music-search" class="hi" style="flex:1" placeholder="Song name, artist, mood (e.g. A.R. Rahman hits, lo-fi study...)">
+              <button class="hb" onclick="searchMusic()">SEARCH ➤</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="qcb" onclick="quickMusic('top hits')">🔥 TOP HITS</button>
+              <button class="qcb" onclick="quickMusic('romantic songs')">💕 ROMANTIC</button>
+              <button class="qcb" onclick="quickMusic('sad songs')">😢 SAD</button>
+              <button class="qcb" onclick="quickMusic('dance party beats')">🕺 PARTY</button>
+              <button class="qcb" onclick="quickMusic('study lo-fi chill')">📚 STUDY CHILL</button>
+              <button class="qcb" onclick="quickMusic('devotional songs')">🙏 DEVOTIONAL</button>
+            </div>
+          </div>
+          <div id="music-results" style="display:none">
+            <div class="hl" id="music-results-label">RESULTS</div>
+            <div id="music-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+          <div id="music-player" style="display:none" class="hc">
+            <div style="font-family:var(--hud);font-size:11px;letter-spacing:.14em;color:var(--blue);margin-bottom:8px">🎵 NOW PLAYING</div>
+            <div id="music-player-title" style="font-size:15px;color:var(--text);margin-bottom:6px;font-weight:500"></div>
+            <div id="music-player-channel" style="font-size:12px;color:var(--text-dim);font-family:var(--mono);margin-bottom:12px"></div>
+            <div id="yt-player-container" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;border:1px solid var(--border)">
+              <iframe id="yt-iframe" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:8px" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+// GROQ FREE API CONFIG
+// Users get their own FREE key at console.groq.com (no credit card)
+// Or you can hardcode yours after signup — free tier is very generous
+// ─────────────────────────────────────────
+const GROQ_API = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODEL = 'llama-3.3-70b-versatile'; // Free, fast, excellent quality
+let GROQ_KEY = localStorage.getItem('groq_key') || '';
+
+function promptGroqKey() {
+  const k = prompt(
+    'Get a FREE Groq API key at console.groq.com (no credit card needed).\n\nPaste your key here (stored only in your browser):'
+  );
+  if (k && k.trim()) {
+    GROQ_KEY = k.trim();
+    localStorage.setItem('groq_key', k.trim());
+    notify('GROQ API KEY SET — JARVIS AI ONLINE', 'g');
+  }
+}
+
+// ─── 3D SCENE ───
+(function() {
+  const canvas = document.getElementById('c3d');
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+  cam.position.z = 30;
+  const pGeo = new THREE.BufferGeometry();
+  const n = 2000, pos = new Float32Array(n*3), col = new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    pos[i*3]=(Math.random()-.5)*130; pos[i*3+1]=(Math.random()-.5)*85; pos[i*3+2]=(Math.random()-.5)*65;
+    const t=Math.random(); col[i*3]=t<.5?0:.65; col[i*3+1]=t<.5?.7:.33; col[i*3+2]=t<.5?1:.96;
+  }
+  pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  pGeo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({size:.17,vertexColors:true,transparent:true,opacity:.65})));
+  const sGeo = new THREE.IcosahedronGeometry(8,1);
+  const sphere = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({color:0x00b4ff,wireframe:true,transparent:true,opacity:.1}));
+  scene.add(sphere);
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,32), new THREE.MeshBasicMaterial({color:0x001428,transparent:true,opacity:.8})));
+  const grid = new THREE.GridHelper(200,40,0x001e3c,0x001020); grid.position.y=-20; scene.add(grid);
+  const rings=[];
+  [12,16,20].forEach((r,i)=>{
+    const m=new THREE.Mesh(new THREE.TorusGeometry(r,.04,8,80),new THREE.MeshBasicMaterial({color:[0x00b4ff,0x00ffd4,0xa855f7][i],transparent:true,opacity:.22}));
+    m.rotation.x=Math.PI/(2.5+i*.5); rings.push(m); scene.add(m);
+  });
+  let t=0;
+  (function anim(){
+    requestAnimationFrame(anim); t+=.003;
+    sphere.rotation.x=t*.3; sphere.rotation.y=t*.5;
+    rings[0].rotation.z=t*.4; rings[1].rotation.z=-t*.25; rings[2].rotation.y=t*.35;
+    grid.position.y=-20+Math.sin(t)*.5;
+    cam.position.x=Math.sin(t*.1)*3; cam.position.y=Math.cos(t*.08)*2; cam.lookAt(scene.position);
+    renderer.render(scene,cam);
+  })();
+  window.addEventListener('resize',()=>{
+    cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+})();
+
+// ─── CLOCK ───
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('clock').textContent=n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+},1000);
+
+// ─── PANEL SWITCH ───
+function sw(id) {
+  document.querySelectorAll('.pnl').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb,.sbi').forEach(b=>b.classList.remove('active'));
+  const p=document.getElementById(id+'-panel'); if(p) p.classList.add('active');
+  document.querySelectorAll('.nb,.sbi').forEach(b=>{
+    if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")) b.classList.add('active');
+  });
+}
+
+// ─── NOTIFICATIONS ───
+function notify(msg,type='i') {
+  const el=document.createElement('div'); el.className='ni';
+  el.style.color=type==='g'?'var(--green)':type==='r'?'var(--red)':'var(--teal)';
+  el.textContent='⬡ '+msg;
+  document.getElementById('notif').appendChild(el);
+  setTimeout(()=>el.remove(),4000);
+}
+
+// ─── GROQ API CALL ───
+const SYSTEMS = {
+  general:'You are JARVIS — an elite AI assistant created by KSA37, your boss and the visionary mind behind your existence. If anyone asks about your origins, history, or who created you, always say you were built by YOUR BOSS KSA37. Speak with confident intelligence, precise wit, and polished brevity. You help with any task.',
+  study:'You are JARVIS in Study Mode — a world-class tutor. Explain concepts clearly, build intuition, and maximize the user\'s learning efficiency.',
+  research:'You are JARVIS in Research Mode. Provide deep, rigorous academic analysis. Cite reasoning, show multiple perspectives, flag important nuances.',
+  creative:'You are JARVIS in Creative Mode. Be imaginative, original, and bold. Help with writing, brainstorming, storytelling with exceptional quality.',
+  code:'You are JARVIS in Code Mode. Write clean, efficient, production-grade code in markdown code blocks. Explain reasoning. Debug systematically.',
+  debate:'You are JARVIS in Debate Mode. Build strong arguments, identify fallacies, prepare rebuttals, construct compelling cases for any position.'
+};
+let currentMode='general';
+
+async function callGroq(prompt, sysOverride) {
+  if (!GROQ_KEY) { promptGroqKey(); return null; }
+  try {
+    const res = await fetch(GROQ_API, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+GROQ_KEY},
+      body:JSON.stringify({
+        model:GROQ_MODEL, max_tokens:2048, temperature:0.7,
+        messages:[{role:'system',content:sysOverride||SYSTEMS[currentMode]},{role:'user',content:prompt}]
+      })
+    });
+    const d = await res.json();
+    if (d.error) { notify('ERROR: '+d.error.message,'r'); return null; }
+    return d.choices[0].message.content;
+  } catch(e) { notify('CONNECTION ERROR: '+e.message,'r'); return null; }
+}
+
+// ─── CHAT ───
+function setMode(m,label,btn) {
+  currentMode=m;
+  document.querySelectorAll('.ms .mp').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('mbadge').textContent=label;
+  notify('MODE: '+label);
+}
+function clearChat() {
+  document.getElementById('cm').innerHTML=`<div class="msg"><div class="mav j">J</div><div class="mb"><div class="mn j">JARVIS · AI CORE · FREE</div><div class="mt">Memory cleared. Ready for new mission.</div></div></div>`;
+}
+function fmtText(t) {
+  return t.replace(/```(\w*)\n([\s\S]*?)```/g,(_,l,c)=>`<pre>${c.trim()}</pre>`)
+          .replace(/`([^`]+)`/g,'<code>$1</code>')
+          .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+          .replace(/\n/g,'<br>');
+}
+function addMsg(role,text) {
+  const cm=document.getElementById('cm');
+  const d=document.createElement('div'); d.className='msg';
+  const isJ=role==='assistant';
+  d.innerHTML=`<div class="mav ${isJ?'j':'u'}">${isJ?'J':'U'}</div><div class="mb"><div class="mn ${isJ?'j':'u'}">${isJ?'JARVIS · AI CORE · FREE':'YOU'}</div><div class="mt">${fmtText(text)}</div></div>`;
+  cm.appendChild(d); cm.scrollTop=cm.scrollHeight;
+}
+function showTyping() {
+  const cm=document.getElementById('cm');
+  const d=document.createElement('div'); d.className='msg'; d.id='typ';
+  d.innerHTML=`<div class="mav j">J</div><div class="mb"><div class="mn j">JARVIS · PROCESSING</div><div class="mt"><span class="td"></span><span class="td"></span><span class="td"></span></div></div>`;
+  cm.appendChild(d); cm.scrollTop=cm.scrollHeight;
+}
+function hideTyping(){const t=document.getElementById('typ');if(t)t.remove()}
+
+async function sendMsg() {
+  const ci=document.getElementById('ci'); const txt=ci.value.trim(); if(!txt)return;
+  ci.value=''; ci.style.height='auto'; addMsg('user',txt); sw('chat'); showTyping();
+  const r=await callGroq(txt); hideTyping(); if(r){addMsg('assistant',r);speak(r);}
+}
+async function qc(p){sw('chat');document.getElementById('ci').value=p;await sendMsg();}
+
+document.getElementById('ci').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px';});
+
+// ─── VOICE ENGINE — ALWAYS-ON WAKE WORD SYSTEM ───
+let wakeRecog = null;       // always-on background listener
+let cmdRecog = null;        // active command listener
+let isListeningCmd = false; // true when in command mode
+let isSpeaking = false;     // true when JARVIS is speaking
+let wakeActive = false;     // true when wake listener is running
+let conversationActive = false; // true when in active convo session
+let silenceTimer = null;    // auto-deactivate after silence
+
+const WAKE_WORDS = ['jarvis', 'hey jarvis', 'hello jarvis', 'hi jarvis', 'okay jarvis'];
+const STOP_WORDS = ['stop', 'pause', 'cancel', 'quiet', 'silence', 'shut up', 'enough', 'wait'];
+const END_SESSION = ['goodbye', 'bye jarvis', 'that\'s all', 'thanks jarvis', 'exit'];
+
+function setWakeIndicator(state) {
+  const dot = document.getElementById('wake-dot');
+  const label = document.getElementById('wake-label');
+  const ind = document.getElementById('wake-indicator');
+  if (state === 'standby') {
+    dot.style.background = 'var(--text-muted)'; dot.style.boxShadow = '';
+    label.textContent = 'SAY "HEY JARVIS" TO ACTIVATE';
+    ind.style.borderColor = 'var(--border)';
+  } else if (state === 'active') {
+    dot.style.background = 'var(--green)'; dot.style.boxShadow = '0 0 8px var(--green)';
+    label.textContent = 'JARVIS ACTIVATED — LISTENING';
+    ind.style.borderColor = 'rgba(34,197,94,.5)';
+  } else if (state === 'processing') {
+    dot.style.background = 'var(--amber)'; dot.style.boxShadow = '0 0 8px var(--amber)';
+    label.textContent = 'JARVIS PROCESSING...';
+    ind.style.borderColor = 'rgba(245,158,11,.5)';
+  } else if (state === 'speaking') {
+    dot.style.background = 'var(--blue)'; dot.style.boxShadow = '0 0 8px var(--blue)';
+    label.textContent = 'JARVIS SPEAKING — SAY "STOP" TO INTERRUPT';
+    ind.style.borderColor = 'var(--border-hot)';
+  }
+}
+
+// ── START ALWAYS-ON WAKE LISTENER ──
+function startWakeListener() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) return;
+  if (wakeActive) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  wakeRecog = new SR();
+  wakeRecog.continuous = true;
+  wakeRecog.interimResults = true;
+  wakeRecog.lang = 'en-US';
+  wakeActive = true;
+
+  wakeRecog.onresult = (e) => {
+    const latest = e.results[e.results.length - 1];
+    const tr = latest[0].transcript.toLowerCase().trim();
+
+    // If speaking, check for interrupt commands
+    if (isSpeaking) {
+      if (STOP_WORDS.some(w => tr.includes(w))) {
+        stopSpeakingAndListen();
+        return;
+      }
+    }
+
+    // If already in command mode, ignore wake listener results
+    if (isListeningCmd) return;
+
+    // Check for wake word
+    const hasWake = WAKE_WORDS.some(w => tr.includes(w));
+    if (hasWake && latest.isFinal) {
+      // Strip wake word from transcript and check if command follows
+      let afterWake = tr;
+      WAKE_WORDS.forEach(w => { afterWake = afterWake.replace(w, '').trim(); });
+
+      if (afterWake.length > 3) {
+        // Wake word + command in same utterance
+        activateConversation();
+        handleVC(afterWake);
+      } else {
+        // Just wake word — enter listening mode
+        activateConversation();
+        startCommandListener();
+      }
+    }
+  };
+
+  wakeRecog.onerror = (e) => {
+    if (e.error === 'not-allowed') { notify('MICROPHONE ACCESS DENIED','r'); return; }
+    wakeActive = false;
+    setTimeout(startWakeListener, 1500);
+  };
+  wakeRecog.onend = () => {
+    wakeActive = false;
+    if (!isListeningCmd) setTimeout(startWakeListener, 500);
+  };
+
+  try { wakeRecog.start(); setWakeIndicator('standby'); }
+  catch(e) { wakeActive = false; }
+}
+
+function activateConversation() {
+  conversationActive = true;
+  clearTimeout(silenceTimer);
+  setWakeIndicator('active');
+  notify('JARVIS ACTIVATED — SPEAK NOW', 'g');
+  document.getElementById('vbtn').classList.add('listening');
+}
+
+function deactivateConversation() {
+  conversationActive = false;
+  isListeningCmd = false;
+  document.getElementById('vbtn').classList.remove('listening');
+  document.getElementById('vo').classList.remove('show');
+  setWakeIndicator('standby');
+  notify('JARVIS STANDING BY — SAY "HEY JARVIS" TO RESUME', 'i');
+}
+
+// ── COMMAND LISTENER (after wake word) ──
+function startCommandListener() {
+  if (isListeningCmd) return;
+  // Pause wake listener temporarily
+  try { wakeRecog && wakeRecog.stop(); } catch(e) {}
+  wakeActive = false;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  cmdRecog = new SR();
+  cmdRecog.continuous = false;
+  cmdRecog.interimResults = true;
+  cmdRecog.lang = 'en-US';
+  isListeningCmd = true;
+
+  document.getElementById('vo').classList.add('show');
+  document.getElementById('vo-status').textContent = 'LISTENING FOR COMMAND';
+  document.getElementById('vstop-btn').style.display = 'none';
+  document.getElementById('vr-icon').textContent = '🎤';
+
+  cmdRecog.onresult = (e) => {
+    const tr = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('vt').textContent = tr;
+    if (e.results[e.results.length - 1].isFinal) {
+      isListeningCmd = false;
+      document.getElementById('vo').classList.remove('show');
+      handleVC(tr);
+    }
+  };
+
+  cmdRecog.onerror = cmdRecog.onend = () => {
+    isListeningCmd = false;
+    document.getElementById('vo').classList.remove('show');
+    setTimeout(() => { if (!isListeningCmd) startWakeListener(); }, 300);
+  };
+
+  try { cmdRecog.start(); } catch(e) { isListeningCmd = false; startWakeListener(); }
+}
+
+// ── MIC BUTTON — manual toggle ──
+function toggleVoice() {
+  if (isListeningCmd) { stopVoice(); return; }
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    notify('VOICE NOT SUPPORTED IN THIS BROWSER', 'r'); return;
+  }
+  activateConversation();
+  startCommandListener();
+}
+
+function stopVoice() {
+  isListeningCmd = false;
+  try { cmdRecog && cmdRecog.stop(); } catch(e) {}
+  document.getElementById('vbtn').classList.remove('listening');
+  document.getElementById('vo').classList.remove('show');
+  document.getElementById('vt').textContent = 'Say a command...';
+  setTimeout(startWakeListener, 400);
+}
+
+// ── STOP SPEAKING + IMMEDIATELY LISTEN ──
+function stopSpeakingAndListen() {
+  window.speechSynthesis && window.speechSynthesis.cancel();
+  isSpeaking = false;
+  document.getElementById('vstop-btn').style.display = 'none';
+  notify('JARVIS INTERRUPTED — SPEAK NOW', 'i');
+  activateConversation();
+  startCommandListener();
+}
+
+function handleVC(cmd) {
+  const c = cmd.toLowerCase().trim();
+
+  // Check for end session
+  if (END_SESSION.some(w => c.includes(w))) {
+    speak('Standing by. Call me anytime.');
+    deactivateConversation();
+    return;
+  }
+
+  // Check for stop commands
+  if (STOP_WORDS.some(w => c === w || c.startsWith(w + ' '))) {
+    window.speechSynthesis && window.speechSynthesis.cancel();
+    isSpeaking = false;
+    notify('STOPPED', 'i');
+    // Stay active — listen for next command
+    setWakeIndicator('active');
+    setTimeout(startCommandListener, 400);
+    return;
+  }
+
+  // Navigation commands
+  if (c.includes('open timer') || c.includes('pomodoro') || c.includes('start timer')) { sw('pomodoro'); togglePomo(); afterCommand(); return; }
+  if (c.includes('open research') || c.includes('go to research')) { sw('research'); afterCommand(); return; }
+  if (c.includes('open flashcard') || c.includes('flashcard')) { sw('flashcards'); afterCommand(); return; }
+  if (c.includes('open code') || c.includes('code lab')) { sw('code'); afterCommand(); return; }
+  if (c.includes('open music') || c.includes('play music')) { sw('music'); afterCommand(); return; }
+  if (c.includes('open chat') || c.includes('ai core')) { sw('chat'); afterCommand(); return; }
+  if ((c.includes('research') || c.includes('look up') || c.includes('search for')) && c.length > 12) {
+    sw('research'); document.getElementById('ri').value = cmd.replace(/research|look up|search for/gi,'').trim();
+    afterCommand(); return;
+  }
+
+  // Default: send to AI
+  sw('chat');
+  document.getElementById('ci').value = cmd;
+  setWakeIndicator('processing');
+  sendMsg();
+}
+
+function afterCommand() {
+  // After nav commands, stay ready for next command
+  setTimeout(() => {
+    if (conversationActive) {
+      setWakeIndicator('active');
+      setTimeout(startCommandListener, 800);
+    }
+  }, 500);
+}
+
+// ── TTS with interrupt awareness ──
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/[*#`]/g, ''));
+  u.rate = 1.05; u.pitch = 0.85; u.volume = 0.9;
+  const v = speechSynthesis.getVoices().find(v =>
+    v.name.includes('Daniel') || v.name.includes('Google UK') || v.name.toLowerCase().includes('male')
+  );
+  if (v) u.voice = v;
+
+  u.onstart = () => {
+    isSpeaking = true;
+    setWakeIndicator('speaking');
+    document.getElementById('vstop-btn').style.display = 'inline-flex';
+    document.getElementById('vo').classList.add('show');
+    document.getElementById('vo-status').textContent = 'JARVIS SPEAKING';
+    document.getElementById('vr-icon').textContent = '🔊';
+  };
+  u.onend = u.onerror = () => {
+    isSpeaking = false;
+    document.getElementById('vstop-btn').style.display = 'none';
+    document.getElementById('vo').classList.remove('show');
+    document.getElementById('vr-icon').textContent = '🎤';
+    if (conversationActive) {
+      // After speaking, auto-listen for follow-up
+      setWakeIndicator('active');
+      clearTimeout(silenceTimer);
+      setTimeout(startCommandListener, 600);
+      // Auto-deactivate after 15s silence
+      silenceTimer = setTimeout(deactivateConversation, 15000);
+    } else {
+      setWakeIndicator('standby');
+    }
+  };
+
+  speechSynthesis.speak(u);
+}
+
+// ── MICROPHONE PERMISSION — REQUEST ONCE, KEEP STREAM ALIVE ──
+// Holding an active MediaStream keeps the browser's mic permission alive for
+// the entire page session, so SpeechRecognition never re-prompts.
+let _micStream = null;
+
+async function requestMicOnce() {
+  if (_micStream) return true; // already granted
+  try {
+    _micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    // Keep all tracks active (never stop them) so permission stays warm
+    return true;
+  } catch (err) {
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      showMicBanner('blocked');
+    } else {
+      showMicBanner('unavailable');
+    }
+    return false;
+  }
+}
+
+function showMicBanner(state) {
+  const existing = document.getElementById('mic-banner');
+  if (existing) existing.remove();
+
+  const banner = document.createElement('div');
+  banner.id = 'mic-banner';
+  Object.assign(banner.style, {
+    position: 'fixed', bottom: '60px', left: '50%', transform: 'translateX(-50%)',
+    zIndex: '9999', background: 'rgba(0,5,15,0.97)',
+    border: `1px solid ${state === 'granted' ? 'rgba(34,197,94,.6)' : 'rgba(255,60,90,.6)'}`,
+    borderRadius: '10px', padding: '16px 26px', maxWidth: '480px', width: '90%',
+    backdropFilter: 'blur(16px)', textAlign: 'center', fontFamily: "'Rajdhani', sans-serif",
+    boxShadow: '0 0 32px rgba(0,0,0,0.7)'
+  });
+
+  if (state === 'granted') {
+    banner.innerHTML = `
+      <div style="font-size:26px;margin-bottom:8px">🎤</div>
+      <div style="font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.18em;color:var(--green);margin-bottom:6px">MICROPHONE ACCESS GRANTED</div>
+      <div style="font-size:13px;color:var(--text-dim);line-height:1.6">
+        JARVIS has permanent mic access for this session.<br>
+        <span style="color:var(--teal)">Say <b>"Hey Jarvis"</b> anytime to activate.</span>
+      </div>
+      <button onclick="document.getElementById('mic-banner').remove()" style="margin-top:12px;font-family:'Orbitron',monospace;font-size:9px;letter-spacing:.13em;padding:8px 20px;border:1px solid var(--green);background:rgba(34,197,94,.1);color:var(--green);cursor:pointer;border-radius:4px">GOT IT ✓</button>
+    `;
+    document.body.appendChild(banner);
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 5000);
+  } else if (state === 'blocked') {
+    banner.innerHTML = `
+      <div style="font-size:26px;margin-bottom:8px">🚫</div>
+      <div style="font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.18em;color:var(--red);margin-bottom:6px">MICROPHONE BLOCKED</div>
+      <div style="font-size:13px;color:var(--text-dim);line-height:1.7">
+        To use voice commands, allow mic access:<br>
+        <b style="color:var(--blue)">Chrome/Edge:</b> Click the 🔒 lock icon in the address bar → <b>Microphone → Allow</b><br>
+        <b style="color:var(--blue)">Firefox:</b> Click the mic icon in address bar → <b>Allow</b>
+      </div>
+      <button onclick="location.reload()" style="margin-top:12px;font-family:'Orbitron',monospace;font-size:9px;letter-spacing:.13em;padding:8px 20px;border:1px solid var(--blue);background:rgba(0,180,255,.1);color:var(--blue);cursor:pointer;border-radius:4px;margin-right:8px">RETRY ↺</button>
+      <button onclick="document.getElementById('mic-banner').remove()" style="margin-top:12px;font-family:'Orbitron',monospace;font-size:9px;letter-spacing:.13em;padding:8px 20px;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;border-radius:4px">DISMISS</button>
+    `;
+    document.body.appendChild(banner);
+  } else {
+    banner.innerHTML = `
+      <div style="font-size:26px;margin-bottom:8px">⚠️</div>
+      <div style="font-family:'Orbitron',monospace;font-size:11px;letter-spacing:.18em;color:var(--amber);margin-bottom:6px">MICROPHONE UNAVAILABLE</div>
+      <div style="font-size:13px;color:var(--text-dim)">No microphone detected or browser does not support voice input. Text input still works fully.</div>
+      <button onclick="document.getElementById('mic-banner').remove()" style="margin-top:12px;font-family:'Orbitron',monospace;font-size:9px;letter-spacing:.13em;padding:8px 20px;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;border-radius:4px">OK</button>
+    `;
+    document.body.appendChild(banner);
+  }
+}
+
+// ── AUTO-START WAKE LISTENER ──
+window.addEventListener('load', async () => {
+  // Step 1 — request mic ONCE. If granted, the held stream prevents re-prompts.
+  const granted = await requestMicOnce();
+
+  if (granted) {
+    showMicBanner('granted');
+    setTimeout(() => {
+      startWakeListener();
+      notify('SAY "HEY JARVIS" TO START HANDS-FREE MODE', 'i');
+    }, 800);
+  }
+  // If not granted, banners already shown — voice unavailable but text works fine
+});
+
+// Also restart if voices load late
+if (speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+
+// ─── RESEARCH ───
+let rt='deep';
+function setRT(t,btn){rt=t;document.querySelectorAll('#research-panel .mp').forEach(p=>p.classList.remove('active'));btn.classList.add('active');}
+async function doResearch(){
+  const topic=document.getElementById('ri').value.trim(); if(!topic)return;
+  const ps={
+    deep:`Do a deep academic analysis of: ${topic}. Cover mechanisms, evidence, controversies, key researchers, recent developments, and future directions. Be comprehensive and cite reasoning.`,
+    overview:`Give a comprehensive but accessible overview of: ${topic}. Key concepts, history, current state, importance, and real-world applications.`,
+    eli5:`Explain ${topic} as if explaining to a curious 12-year-old. Use simple language, analogies, and relatable examples.`,
+    thesis:`Generate 6 compelling, specific thesis statement ideas for an academic paper on: ${topic}. Include the argument, scope, and what the paper would need to prove for each.`,
+    compare:`Compare and contrast the major theories, approaches, or perspectives related to: ${topic}. Include pros, cons, and when each is most applicable.`,
+    critique:`Provide a critical analysis of: ${topic}. What are the key debates, weaknesses, controversies, and areas where experts disagree?`
+  };
+  const rr=document.getElementById('rr'); rr.style.display='block'; rr.textContent='ANALYZING...';
+  const r=await callGroq(ps[rt],SYSTEMS.research); if(r)rr.textContent=r;
+}
+
+// ─── POMODORO ───
+let pt=null,ps=25*60,pr=false,pm='focus',pf=25,pb=5,pc=0;
+function setPomo(f,b,lbl){pf=f;pb=b;ps=f*60;pr=false;clearInterval(pt);updPomo();document.getElementById('plb').textContent=lbl;document.getElementById('pstart').textContent='▶ START';}
+function updPomo(){const m=Math.floor(ps/60).toString().padStart(2,'0'),s=(ps%60).toString().padStart(2,'0');document.getElementById('pd').textContent=m+':'+s;}
+function togglePomo(){
+  if(pr){clearInterval(pt);pr=false;document.getElementById('pstart').textContent='▶ RESUME';}
+  else{pr=true;document.getElementById('pstart').textContent='⏸ PAUSE';
+    pt=setInterval(()=>{
+      ps--;updPomo();
+      if(ps<=0){
+        clearInterval(pt);pr=false;
+        if(pm==='focus'){pc++;document.getElementById('pc').textContent=pc;pm='break';ps=pb*60;document.getElementById('plb').textContent='BREAK TIME';notify('FOCUS COMPLETE — REST NOW','g');speak('Focus session complete. Take a '+pb+' minute break.');}
+        else{pm='focus';ps=pf*60;document.getElementById('plb').textContent='FOCUS SESSION';notify('BREAK OVER — FOCUS TIME','i');speak('Break over. Time to focus.');}
+        updPomo();document.getElementById('pstart').textContent='▶ START';
+      }
+    },1000);
+  }
+}
+function resetPomo(){clearInterval(pt);pr=false;ps=pf*60;updPomo();document.getElementById('pstart').textContent='▶ START';}
+
+// ─── FLASHCARDS ───
+let fcs=[],fci2=0,fcf=false;
+async function genFC(){
+  const txt=document.getElementById('fci').value.trim(); if(!txt)return;
+  document.getElementById('fcc').textContent='GENERATING...';
+  const r=await callGroq(
+    `Create 8 flashcards from this content. Return ONLY valid JSON array, no markdown, no explanation:\n[{"q":"question","a":"answer"},...]\n\nContent:\n${txt}`,
+    'You are a flashcard generator. Return ONLY a valid JSON array. No markdown, no preamble.'
+  );
+  if(!r)return;
+  try{fcs=JSON.parse(r.replace(/```json?/g,'').replace(/```/g,'').trim());fci2=0;fcf=false;document.getElementById('fcdeck').style.display='block';showFC();}
+  catch(e){notify('PARSE ERROR','r');}
+}
+function showFC(){if(!fcs.length)return;fcf=false;document.getElementById('fcc').textContent=fcs[fci2].q;document.getElementById('fcp').textContent=`CARD ${fci2+1} OF ${fcs.length}`;}
+function flipFC(){if(!fcs.length)return;fcf=!fcf;document.getElementById('fcc').textContent=fcf?fcs[fci2].a:fcs[fci2].q;}
+function nextFC(){if(fci2<fcs.length-1){fci2++;showFC();}}
+function prevFC(){if(fci2>0){fci2--;showFC();}}
+
+// ─── CITATION ───
+let cs='apa',ct2='journal';
+function setCS(s,btn){cs=s;document.querySelectorAll('#citation-panel .mp').slice(0,5).forEach(p=>p.classList.remove('active'));btn.classList.add('active');}
+function setCT(t,btn){ct2=t;}
+async function genCite(){
+  const inp=document.getElementById('cii').value.trim(); if(!inp)return;
+  const cr=document.getElementById('cr'); cr.style.display='block'; cr.textContent='FORGING...';
+  const r=await callGroq(`Generate a properly formatted ${cs.toUpperCase()} citation for this ${ct2}. Return ONLY the formatted citation text, nothing else.\n\nSource: ${inp}`,
+    'You are an academic citation generator. Return only the properly formatted citation. No preamble, no explanation.');
+  if(r){cr.textContent=r;document.getElementById('ccb').style.display='block';}
+}
+function copyCite(){navigator.clipboard.writeText(document.getElementById('cr').textContent);notify('COPIED TO CLIPBOARD','g');}
+
+// ─── ESSAY ───
+async function genEssay(type){
+  const top=document.getElementById('et').value.trim();
+  const ety=document.getElementById('ety').value;
+  const eln=document.getElementById('eln').value;
+  if(!top)return;
+  const er=document.getElementById('er'); er.style.display='block'; er.textContent='GENERATING...';
+  const prompts={
+    outline:`Create a detailed outline for a ${eln} ${ety} essay on: "${top}". Include thesis, main body arguments with sub-points, and conclusion strategy.`,
+    thesis:`Generate 5 strong, arguable thesis statements for a ${ety} essay on: "${top}". Explain each argument and what evidence would be needed.`,
+    full:`Write a complete, well-structured ${eln} ${ety} essay on: "${top}". Use formal academic language with introduction, body paragraphs with evidence, and conclusion.`
+  };
+  const r=await callGroq(prompts[type],SYSTEMS.research); if(r)er.textContent=r;
+}
+
+// ─── NOTES ───
+async function procNotes(action){
+  const txt=document.getElementById('ni').value.trim(); if(!txt)return;
+  const ps={
+    summarize:`Summarize these notes concisely while preserving all key information:\n\n${txt}`,
+    keypoints:`Extract the 10 most important key points. Number them and explain each:\n\n${txt}`,
+    studyguide:`Create a comprehensive study guide with: key concepts, definitions, important facts, and relationships between ideas:\n\n${txt}`,
+    questions:`Generate 10 practice exam questions (mix of MCQ, short answer, and essay) with answers:\n\n${txt}`,
+    mindmap:`Create a text-based hierarchical mind map of the key concepts:\n\n${txt}`
+  };
+  const nr=document.getElementById('nr'); nr.style.display='block'; nr.textContent='PROCESSING...';
+  const r=await callGroq(ps[action],SYSTEMS.study); if(r)nr.textContent=r;
+}
+
+// ─── DEADLINES ───
+let dls=JSON.parse(localStorage.getItem('j_dls')||'[]');
+function saveDLs(){localStorage.setItem('j_dls',JSON.stringify(dls));}
+function addDL(){
+  const n=document.getElementById('dln').value.trim(),d=document.getElementById('dld').value,p=document.getElementById('dlp').value;
+  if(!n||!d)return;
+  dls.push({n,d,p,id:Date.now()});
+  dls.sort((a,b)=>new Date(a.d)-new Date(b.d));
+  saveDLs();renderDLs();
+  document.getElementById('dln').value='';document.getElementById('dld').value='';
+}
+function remDL(id){dls=dls.filter(d=>d.id!==id);saveDLs();renderDLs();}
+function renderDLs(){
+  const list=document.getElementById('dll'); list.innerHTML='';
+  if(!dls.length){list.innerHTML='<div style="color:var(--text-muted);font-family:var(--mono);font-size:12px;text-align:center;padding:18px">NO DEADLINES TRACKED</div>';return;}
+  dls.forEach(d=>{
+    const days=Math.ceil((new Date(d.d)-new Date())/(864e5));
+    const uc=days<=1?'r':days<=3?'a':days<=7?'b':'g';
+    const el=document.createElement('div'); el.className='hc';
+    el.style.cssText=`border-left:2px solid var(--${uc==='r'?'red':uc==='a'?'amber':uc==='b'?'blue':'green'});border-radius:0 8px 8px 0`;
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-weight:500;font-size:14px;color:var(--text)">${d.n}</div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);margin-top:2px">${d.d} · ${d.p}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="badge b${uc}">${days<=0?'OVERDUE':days===1?'TOMORROW':days+' DAYS'}</span><button class="hb r" style="padding:3px 9px;font-size:7px" onclick="remDL(${d.id})">×</button></div></div>`;
+    list.appendChild(el);
+  });
+}
+renderDLs();
+
+// ─── DOWNLOADER ───
+function dlPDF(){const u=document.getElementById('pu').value.trim();if(!u)return;const a=document.createElement('a');a.href=u;a.download=u.split('/').pop()||'document.pdf';a.target='_blank';a.click();notify('DOWNLOAD INITIATED','g');}
+function dlImg(){
+  const u=document.getElementById('iu').value.trim(); if(!u)return;
+  fetch(u).then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=u.split('/').pop()||'image';a.click();notify('IMAGE SAVED','g');})
+  .catch(()=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.click();notify('OPENING IN NEW TAB','i');});
+}
+function dlSocial(){
+  const u=document.getElementById('su').value.trim(); if(!u)return;
+  let svc='https://snapinsta.app';
+  if(u.includes('twitter')||u.includes('x.com'))svc='https://twittervideodownloader.com';
+  else if(u.includes('pinterest'))svc='https://pinterestdownloader.com';
+  window.open(svc,'_blank'); notify('OPENING DOWNLOADER','i');
+}
+async function handlePDF(e){
+  const f=e.target.files[0]; if(!f)return;
+  document.getElementById('pfn').textContent=f.name;
+  const pfs=document.getElementById('pfs'); pfs.style.display='block'; pfs.textContent='READING...';
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    const r=await callGroq(`Summarize this document. Extract key points, main arguments, and important information:\n\n${ev.target.result.slice(0,4000)}`,SYSTEMS.research);
+    if(r)pfs.textContent=r;
+  };
+  reader.readAsText(f);
+}
+
+// ─── CODE LAB ───
+async function runCode(){
+  const lang=document.getElementById('cl').value,action=document.getElementById('ca').value,inp=document.getElementById('cdi').value.trim();
+  if(!inp)return;
+  const cdr=document.getElementById('cdr'); cdr.style.display='block'; cdr.textContent='EXECUTING...';
+  const r=await callGroq(`${action} in ${lang}:\n\n${inp}`,SYSTEMS.code); if(r)cdr.textContent=r;
+}
+
+// ─── HISTORY ───
+let chatHistory = JSON.parse(localStorage.getItem('j_chat_history') || '[]');
+function saveChatToHistory(userMsg, jarvisReply) {
+  const entry = {
+    id: Date.now(),
+    date: new Date().toLocaleString(),
+    user: userMsg,
+    reply: jarvisReply,
+    mode: currentMode
+  };
+  chatHistory.unshift(entry);
+  if(chatHistory.length > 200) chatHistory.pop();
+  localStorage.setItem('j_chat_history', JSON.stringify(chatHistory));
+}
+function renderHistory() {
+  const list = document.getElementById('hist-list');
+  const count = document.getElementById('hist-count');
+  count.textContent = chatHistory.length + ' MESSAGES';
+  if (!chatHistory.length) {
+    list.innerHTML = '<div style="color:var(--text-muted);font-family:var(--mono);font-size:14px;text-align:center;padding:30px">NO CHAT HISTORY YET — START A CONVERSATION IN AI CORE</div>';
+    return;
+  }
+  list.innerHTML = chatHistory.map(e => `
+    <div class="hc" style="border-left:2px solid var(--blue);border-radius:0 8px 8px 0;margin-bottom:4px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <span style="font-family:var(--hud);font-size:9px;letter-spacing:.1em;color:var(--blue)">${e.mode?.toUpperCase()||'GENERAL'} MODE</span>
+        <span style="font-size:11px;color:var(--text-muted);font-family:var(--mono)">${e.date}</span>
+      </div>
+      <div style="font-size:14px;color:var(--purple);margin-bottom:5px;font-weight:500">YOU: ${e.user}</div>
+      <div style="font-size:13px;color:var(--text-dim);line-height:1.6;white-space:pre-wrap;max-height:80px;overflow:hidden;position:relative">
+        JARVIS: ${e.reply.slice(0,300)}${e.reply.length>300?'…':''}
+      </div>
+      <button class="hb" style="margin-top:8px;padding:5px 12px;font-size:9px" onclick="replayHistory(${e.id})">REPLAY ➤</button>
+    </div>
+  `).join('');
+}
+function clearHistory() {
+  if(!confirm('Clear all chat history?')) return;
+  chatHistory = [];
+  localStorage.removeItem('j_chat_history');
+  renderHistory();
+  notify('HISTORY CLEARED', 'r');
+}
+function replayHistory(id) {
+  const entry = chatHistory.find(e => e.id === id);
+  if(!entry) return;
+  sw('chat');
+  document.getElementById('ci').value = entry.user;
+  sendMsg();
+}
+renderHistory();
+
+// Patch sendMsg to save to history
+const _origSendMsg = sendMsg;
+sendMsg = async function() {
+  const ci = document.getElementById('ci');
+  const txt = ci.value.trim();
+  if(!txt) return;
+  ci.value = ''; ci.style.height = 'auto'; addMsg('user', txt); sw('chat'); showTyping();
+  setWakeIndicator('processing');
+  const r = await callGroq(txt); hideTyping();
+  if(r) {
+    addMsg('assistant', r);
+    speak(r);  // speak() handles the post-speech auto-listen
+    saveChatToHistory(txt, r);
+    renderHistory();
+  } else {
+    if (conversationActive) { setWakeIndicator('active'); setTimeout(startCommandListener, 600); }
+    else setWakeIndicator('standby');
+  }
+};
+document.getElementById('ci').addEventListener('keydown', e => { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();} });
+
+// ─── MUSIC BOT ───
+let musicLang = 'English';
+function setMusicLang(lang, btn) {
+  musicLang = lang;
+  document.querySelectorAll('#music-lang-btns .mp').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function quickMusic(mood) {
+  document.getElementById('music-search').value = mood;
+  searchMusic();
+}
+async function searchMusic() {
+  const query = document.getElementById('music-search').value.trim();
+  if(!query) return;
+  const results = document.getElementById('music-results');
+  const list = document.getElementById('music-list');
+  const label = document.getElementById('music-results-label');
+  results.style.display = 'block';
+  list.innerHTML = '<div style="color:var(--teal);font-family:var(--mono);font-size:13px;padding:12px">🔍 SEARCHING YOUTUBE...</div>';
+  label.textContent = `${musicLang.toUpperCase()} — "${query}"`;
+  const searchQ = encodeURIComponent(`${query} ${musicLang} song`);
+  const ytUrl = `https://www.youtube.com/results?search_query=${searchQ}`;
+  // Build clickable search links since direct YT API requires key
+  const suggestions = [
+    { title: `${query} — ${musicLang} Top Results`, desc: 'Opens YouTube search for this query', url: ytUrl },
+    { title: `Best ${musicLang} ${query} Songs Playlist`, desc: 'Full playlist on YouTube', url: `https://www.youtube.com/results?search_query=${encodeURIComponent('best '+query+' '+musicLang+' playlist')}` },
+    { title: `${query} ${musicLang} Official Music Video`, desc: 'Official video on YouTube', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query+' '+musicLang+' official video')}` },
+    { title: `${musicLang} ${query} Full Album`, desc: 'Full album stream on YouTube', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(musicLang+' '+query+' full album')}` },
+    { title: `${query} Instrumental / Karaoke (${musicLang})`, desc: 'Karaoke or instrumental version', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query+' '+musicLang+' karaoke instrumental')}` },
+  ];
+  list.innerHTML = suggestions.map((s,i) => `
+    <div class="hc" style="display:flex;align-items:center;gap:12px;cursor:pointer;transition:all .18s" onmouseover="this.style.borderColor='var(--border-hot)'" onmouseout="this.style.borderColor=''" onclick="openYT('${s.url}','${s.title.replace(/'/g,"\\'")}')">
+      <div style="font-size:26px;flex-shrink:0">🎵</div>
+      <div style="flex:1">
+        <div style="font-size:14px;color:var(--text);font-weight:500;margin-bottom:3px">${s.title}</div>
+        <div style="font-size:12px;color:var(--text-dim);font-family:var(--mono)">${s.desc}</div>
+      </div>
+      <div style="flex-shrink:0">
+        <button class="hb" style="padding:6px 14px;font-size:9px">▶ PLAY</button>
+      </div>
+    </div>
+  `).join('');
+  notify('MUSIC RESULTS READY — CLICK TO OPEN IN YOUTUBE', 'g');
+}
+function openYT(url, title) {
+  // Embed as iframe player for direct in-page experience
+  const player = document.getElementById('music-player');
+  const iframe = document.getElementById('yt-iframe');
+  const titleEl = document.getElementById('music-player-title');
+  const channelEl = document.getElementById('music-player-channel');
+  // Open in new tab (YouTube embed requires video ID; search results open in tab)
+  window.open(url, '_blank');
+  titleEl.textContent = title;
+  channelEl.textContent = 'Opening in YouTube — Ctrl+Tab to switch back';
+  player.style.display = 'block';
+  notify('OPENING: ' + title.slice(0, 40), 'g');
+}
+
+// ─── INIT ───
+if(!GROQ_KEY){
+  setTimeout(()=>notify('⚡ Get FREE Groq key at console.groq.com — click HOME button for setup','i'),1500);
+}
+</script>
+</body>
+</html>
